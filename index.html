@@ -1,0 +1,1360 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Sprue Archive">
+<title>Sprue Archive</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;500&family=Jost:wght@300;400;500&display=swap');
+
+  :root {
+    --gold: #C8A951;
+    --gold-light: #E2C97E;
+    --gold-dim: #7A6130;
+    --black: #0A0906;
+    --surface: #131108;
+    --card: #1A1710;
+    --card2: #211E15;
+    --border: #2C2818;
+    --text: #EDE5D0;
+    --muted: #7A7060;
+    --success: #5A9E78;
+    --error: #B05060;
+    --info: #5080A0;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+
+  body {
+    background: var(--black);
+    color: var(--text);
+    font-family: 'Jost', sans-serif;
+    font-weight: 300;
+    min-height: 100vh;
+    padding-bottom: 80px;
+    overflow-x: hidden;
+  }
+
+  /* ── SETUP ── */
+  .setup-screen {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background: var(--black);
+    z-index: 500;
+    overflow-y: auto;
+    padding: 48px 24px 60px;
+  }
+  .setup-screen.active { display: block; }
+  .setup-logo {
+    font-family: 'Playfair Display', serif;
+    font-size: 30px;
+    color: var(--gold-light);
+    margin-bottom: 4px;
+  }
+  .setup-sub {
+    font-size: 11px;
+    color: var(--muted);
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+    margin-bottom: 40px;
+  }
+  .setup-step {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 20px;
+    margin-bottom: 14px;
+  }
+  .step-num {
+    font-size: 10px;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+    color: var(--gold-dim);
+    margin-bottom: 5px;
+  }
+  .step-title { font-size: 15px; color: var(--text); margin-bottom: 10px; }
+  .step-desc {
+    font-size: 13px;
+    color: var(--muted);
+    line-height: 1.75;
+    margin-bottom: 12px;
+  }
+  .step-desc a { color: var(--gold); text-decoration: none; }
+  .code-block {
+    background: var(--surface);
+    border-radius: 8px;
+    padding: 12px;
+    font-size: 11px;
+    color: var(--muted);
+    font-family: monospace;
+    line-height: 1.8;
+    margin-bottom: 12px;
+    overflow-x: auto;
+    white-space: pre;
+  }
+  .step-input {
+    width: 100%;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    color: var(--text);
+    font-family: 'Jost', sans-serif;
+    font-size: 13px;
+    padding: 11px 13px;
+    border-radius: 8px;
+    outline: none;
+    margin-bottom: 8px;
+  }
+  .step-input:focus { border-color: var(--gold-dim); }
+  .setup-btn {
+    width: 100%;
+    background: var(--gold);
+    color: var(--black);
+    border: none;
+    border-radius: 12px;
+    padding: 16px;
+    font-family: 'Jost', sans-serif;
+    font-size: 13px;
+    font-weight: 500;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    cursor: pointer;
+    margin-top: 8px;
+  }
+  .setup-note {
+    font-size: 11px;
+    color: var(--muted);
+    text-align: center;
+    margin-top: 14px;
+    line-height: 1.6;
+  }
+
+  /* ── HEADER ── */
+  .header {
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+    padding: 18px 18px 0;
+    position: sticky;
+    top: 0;
+    z-index: 100;
+  }
+  .header-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 14px;
+  }
+  .logo {
+    font-family: 'Playfair Display', serif;
+    font-size: 20px;
+    color: var(--gold-light);
+  }
+  .logo span {
+    display: block;
+    font-family: 'Jost', sans-serif;
+    font-size: 10px;
+    color: var(--muted);
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    margin-top: 1px;
+  }
+  .header-right { display: flex; align-items: center; gap: 8px; }
+  .count-badge {
+    background: var(--border);
+    color: var(--gold);
+    font-size: 11px;
+    letter-spacing: 0.08em;
+    padding: 4px 10px;
+    border-radius: 20px;
+  }
+  .icon-btn {
+    background: none;
+    border: 1px solid var(--border);
+    color: var(--muted);
+    width: 32px;
+    height: 32px;
+    border-radius: 8px;
+    cursor: pointer;
+    font-size: 15px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .tabs { display: flex; }
+  .tab {
+    flex: 1;
+    text-align: center;
+    padding: 10px;
+    font-size: 11px;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--muted);
+    cursor: pointer;
+    border-bottom: 2px solid transparent;
+    transition: all 0.2s;
+  }
+  .tab.active { color: var(--gold); border-bottom-color: var(--gold); }
+
+  /* ── CONTENT ── */
+  .content { padding: 18px; }
+  .section { display: none; }
+  .section.active { display: block; }
+
+  /* ── FORM ── */
+  .field { margin-bottom: 14px; }
+  .field label {
+    display: block;
+    font-size: 10px;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    color: var(--gold-dim);
+    margin-bottom: 7px;
+  }
+  .field input,
+  .field select,
+  .field textarea {
+    width: 100%;
+    background: var(--card);
+    border: 1px solid var(--border);
+    color: var(--text);
+    font-family: 'Jost', sans-serif;
+    font-size: 15px;
+    font-weight: 300;
+    padding: 12px 14px;
+    border-radius: 8px;
+    outline: none;
+    transition: border-color 0.2s;
+    -webkit-appearance: none;
+  }
+  .field input:focus,
+  .field select:focus,
+  .field textarea:focus { border-color: var(--gold-dim); }
+  .field select option { background: var(--card); }
+  .field textarea { resize: none; height: 76px; }
+
+  /* Photos */
+  .photo-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr 1fr;
+    gap: 10px;
+  }
+  .photo-slot {
+    aspect-ratio: 3/4;
+    background: var(--card);
+    border: 1px dashed var(--border);
+    border-radius: 10px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    position: relative;
+    overflow: hidden;
+    transition: border-color 0.2s;
+  }
+  .photo-slot:active { border-color: var(--gold-dim); }
+  .photo-slot img {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+  .slot-label {
+    font-size: 10px;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--muted);
+    margin-top: 6px;
+  }
+  .slot-icon { font-size: 22px; color: var(--border); }
+  .photo-slot input[type="file"] {
+    position: absolute;
+    inset: 0;
+    opacity: 0;
+    cursor: pointer;
+  }
+  .remove-btn {
+    position: absolute;
+    top: 5px;
+    right: 5px;
+    background: rgba(0,0,0,0.75);
+    color: #fff;
+    border: none;
+    border-radius: 50%;
+    width: 24px;
+    height: 24px;
+    font-size: 12px;
+    cursor: pointer;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    z-index: 2;
+  }
+  .photo-slot.has-image .remove-btn { display: flex; }
+  .photo-slot.has-image .slot-icon,
+  .photo-slot.has-image .slot-label { display: none; }
+
+  /* Buttons */
+  .btn-gold {
+    width: 100%;
+    background: var(--gold);
+    color: var(--black);
+    border: none;
+    border-radius: 10px;
+    padding: 15px;
+    font-family: 'Jost', sans-serif;
+    font-size: 13px;
+    font-weight: 500;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    cursor: pointer;
+    margin-top: 6px;
+    transition: opacity 0.2s;
+  }
+  .btn-gold:disabled { opacity: 0.45; pointer-events: none; }
+  .btn-outline {
+    width: 100%;
+    background: transparent;
+    color: var(--muted);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 13px;
+    font-family: 'Jost', sans-serif;
+    font-size: 12px;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    cursor: pointer;
+    margin-top: 8px;
+  }
+
+  /* Progress */
+  .progress-wrap { margin-top: 12px; display: none; }
+  .progress-wrap.active { display: block; }
+  .progress-bar {
+    background: var(--border);
+    border-radius: 4px;
+    height: 3px;
+    overflow: hidden;
+  }
+  .progress-fill {
+    height: 100%;
+    background: var(--gold);
+    border-radius: 4px;
+    transition: width 0.4s;
+    width: 0%;
+  }
+  .progress-label {
+    font-size: 11px;
+    color: var(--muted);
+    text-align: center;
+    margin-top: 7px;
+    letter-spacing: 0.06em;
+  }
+
+  /* ── ARCHIVE ── */
+  .search-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+    margin-bottom: 12px;
+  }
+  .search-field { position: relative; }
+  .search-field input {
+    width: 100%;
+    background: var(--card);
+    border: 1px solid var(--border);
+    color: var(--text);
+    font-family: 'Jost', sans-serif;
+    font-size: 13px;
+    padding: 10px 12px 10px 32px;
+    border-radius: 8px;
+    outline: none;
+    -webkit-appearance: none;
+  }
+  .search-field input:focus { border-color: var(--gold-dim); }
+  .s-icon {
+    position: absolute;
+    left: 10px;
+    top: 50%;
+    transform: translateY(-50%);
+    color: var(--muted);
+    font-size: 14px;
+    pointer-events: none;
+  }
+
+  .chips {
+    display: flex;
+    gap: 7px;
+    overflow-x: auto;
+    padding-bottom: 4px;
+    margin-bottom: 16px;
+    scrollbar-width: none;
+  }
+  .chips::-webkit-scrollbar { display: none; }
+  .chip {
+    flex-shrink: 0;
+    background: var(--card);
+    border: 1px solid var(--border);
+    color: var(--muted);
+    font-size: 11px;
+    letter-spacing: 0.08em;
+    padding: 6px 13px;
+    border-radius: 20px;
+    cursor: pointer;
+    transition: all 0.2s;
+  }
+  .chip.active { background: var(--gold); border-color: var(--gold); color: var(--black); }
+
+  .toolbar {
+    display: flex;
+    gap: 8px;
+    margin-bottom: 16px;
+  }
+  .toolbar-btn {
+    flex: 1;
+    background: var(--card);
+    border: 1px solid var(--border);
+    color: var(--muted);
+    font-family: 'Jost', sans-serif;
+    font-size: 11px;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    padding: 9px 6px;
+    border-radius: 8px;
+    cursor: pointer;
+    text-align: center;
+  }
+  .toolbar-btn.excel-btn { color: var(--success); border-color: var(--success); }
+
+  .cards { display: flex; flex-direction: column; gap: 12px; }
+
+  .card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    overflow: hidden;
+    transition: border-color 0.2s;
+  }
+  .card-photos {
+    display: grid;
+    grid-template-columns: 1fr 1fr 1fr;
+    gap: 2px;
+    height: 130px;
+  }
+  .card-photo {
+    background: var(--surface);
+    overflow: hidden;
+  }
+  .card-photo img { width: 100%; height: 100%; object-fit: cover; }
+  .card-photo.empty {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--border);
+    font-size: 20px;
+  }
+  .card-body {
+    padding: 11px 13px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .card-code {
+    font-family: 'Playfair Display', serif;
+    font-size: 16px;
+    color: var(--text);
+  }
+  .card-sub { font-size: 11px; color: var(--muted); margin-top: 2px; }
+  .card-right { display: flex; align-items: center; gap: 8px; }
+  .card-cat {
+    background: var(--border);
+    color: var(--gold-dim);
+    font-size: 10px;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    padding: 4px 9px;
+    border-radius: 10px;
+  }
+  .card-edit-btn {
+    background: var(--card2);
+    border: 1px solid var(--border);
+    color: var(--gold-dim);
+    font-size: 13px;
+    width: 30px;
+    height: 30px;
+    border-radius: 8px;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  /* ── MODAL ── */
+  .overlay {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background: rgba(0,0,0,0.9);
+    z-index: 300;
+    overflow-y: auto;
+  }
+  .overlay.open { display: block; }
+  .modal {
+    background: var(--card);
+    margin: 32px 14px 60px;
+    border-radius: 16px;
+    overflow: hidden;
+    border: 1px solid var(--border);
+  }
+  .modal-photos {
+    display: grid;
+    grid-template-columns: 1fr 1fr 1fr;
+    gap: 2px;
+  }
+  .modal-photo {
+    background: var(--surface);
+    aspect-ratio: 3/4;
+    overflow: hidden;
+  }
+  .modal-photo img { width: 100%; height: 100%; object-fit: cover; }
+  .modal-photo.empty {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--border);
+    font-size: 28px;
+  }
+  .modal-body { padding: 18px; }
+  .modal-code {
+    font-family: 'Playfair Display', serif;
+    font-size: 24px;
+    color: var(--gold-light);
+    margin-bottom: 4px;
+  }
+  .modal-wax { font-size: 12px; color: var(--muted); letter-spacing: 0.08em; margin-bottom: 14px; }
+  .modal-row {
+    display: flex;
+    justify-content: space-between;
+    padding: 9px 0;
+    border-bottom: 1px solid var(--border);
+    font-size: 13px;
+  }
+  .modal-row:last-of-type { border-bottom: none; }
+  .modal-row .k { color: var(--muted); }
+  .modal-row .v { color: var(--text); text-align: right; }
+  .modal-notes-label {
+    font-size: 10px;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--gold-dim);
+    margin: 14px 0 7px;
+  }
+  .modal-notes {
+    background: var(--surface);
+    border-radius: 8px;
+    padding: 11px;
+    font-size: 13px;
+    color: var(--text);
+    line-height: 1.65;
+  }
+  .modal-actions { display: flex; gap: 8px; margin-top: 14px; }
+  .modal-edit-btn {
+    flex: 1;
+    background: var(--gold);
+    color: var(--black);
+    border: none;
+    border-radius: 9px;
+    padding: 13px;
+    font-family: 'Jost', sans-serif;
+    font-size: 12px;
+    font-weight: 500;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    cursor: pointer;
+  }
+  .modal-close-btn {
+    flex: 1;
+    background: var(--border);
+    color: var(--muted);
+    border: none;
+    border-radius: 9px;
+    padding: 13px;
+    font-family: 'Jost', sans-serif;
+    font-size: 12px;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    cursor: pointer;
+  }
+
+  /* ── EDIT MODAL ── */
+  .edit-overlay {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background: rgba(0,0,0,0.92);
+    z-index: 400;
+    overflow-y: auto;
+  }
+  .edit-overlay.open { display: block; }
+  .edit-modal {
+    background: var(--card);
+    margin: 32px 14px 60px;
+    border-radius: 16px;
+    overflow: hidden;
+    border: 1px solid var(--border);
+    padding: 20px;
+  }
+  .edit-title {
+    font-family: 'Playfair Display', serif;
+    font-size: 20px;
+    color: var(--gold-light);
+    margin-bottom: 18px;
+  }
+
+  /* Excel Import */
+  .excel-import-zone {
+    background: var(--surface);
+    border: 1px dashed var(--border);
+    border-radius: 10px;
+    padding: 24px;
+    text-align: center;
+    cursor: pointer;
+    margin-bottom: 16px;
+    position: relative;
+  }
+  .excel-import-zone input {
+    position: absolute;
+    inset: 0;
+    opacity: 0;
+    cursor: pointer;
+  }
+  .excel-import-zone .ei-icon { font-size: 32px; margin-bottom: 8px; }
+  .excel-import-zone p { font-size: 13px; color: var(--muted); line-height: 1.6; }
+  .excel-import-zone .ei-hint { font-size: 11px; color: var(--gold-dim); margin-top: 4px; }
+
+  /* Toast */
+  .toast {
+    position: fixed;
+    bottom: 28px;
+    left: 50%;
+    transform: translateX(-50%) translateY(80px);
+    padding: 11px 22px;
+    border-radius: 30px;
+    font-size: 13px;
+    letter-spacing: 0.05em;
+    transition: transform 0.3s ease;
+    z-index: 999;
+    white-space: nowrap;
+    pointer-events: none;
+  }
+  .toast.success { background: var(--success); color: #fff; }
+  .toast.error { background: var(--error); color: #fff; }
+  .toast.info { background: var(--info); color: #fff; }
+  .toast.show { transform: translateX(-50%) translateY(0); }
+
+  .empty-state {
+    text-align: center;
+    padding: 50px 20px;
+    color: var(--muted);
+  }
+  .empty-state .ei { font-size: 44px; margin-bottom: 10px; opacity: 0.35; }
+  .empty-state p { font-size: 13px; line-height: 1.6; }
+  .loading { text-align: center; padding: 36px; color: var(--muted); font-size: 12px; letter-spacing: 0.1em; }
+
+  .divider {
+    text-align: center;
+    font-size: 10px;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--muted);
+    margin: 14px 0;
+    position: relative;
+  }
+  .divider::before, .divider::after {
+    content: '';
+    position: absolute;
+    top: 50%;
+    width: 38%;
+    height: 1px;
+    background: var(--border);
+  }
+  .divider::before { left: 0; }
+  .divider::after { right: 0; }
+</style>
+</head>
+<body>
+
+<!-- SETUP -->
+<div class="setup-screen active" id="setupScreen">
+  <div class="setup-logo">Sprue Archive</div>
+  <div class="setup-sub">Initial Setup</div>
+
+  <div class="setup-step">
+    <div class="step-num">Step 1</div>
+    <div class="step-title">Create Google Apps Script</div>
+    <div class="step-desc">
+      1. Go to <a href="https://script.google.com/home/projects/create" target="_blank">script.google.com</a> → New Project<br>
+      2. Delete existing code, paste the code below<br>
+      3. Click "Deploy" → "New Deployment" → Type: Web App<br>
+      4. Execute as: Me / Access: Anyone<br>
+      5. Copy the URL and paste below
+    </div>
+    <div class="code-block">function doPost(e) {
+  var data = JSON.parse(e.postData.contents);
+  var ss = SpreadsheetApp.openById(data.sheetId);
+  var sheet = ss.getSheets()[0];
+  if (data.action === 'append') {
+    sheet.appendRow([data.productCode, data.waxType,
+      data.category, data.notes,
+      data.photo1Url, data.photo2Url, data.photo3Url, data.date]);
+  }
+  if (data.action === 'update') {
+    var rows = sheet.getDataRange().getValues();
+    for (var i = 1; i < rows.length; i++) {
+      if (rows[i][0] == data.productCode) {
+        sheet.getRange(i+1,1,1,8).setValues([[data.productCode,
+          data.waxType, data.category, data.notes,
+          data.photo1Url, data.photo2Url, data.photo3Url, data.date]]);
+        break;
+      }
+    }
+  }
+  return ContentService
+    .createTextOutput(JSON.stringify({status:'ok'}))
+    .setMimeType(ContentService.MimeType.JSON);
+}
+function doGet(e) {
+  var ss = SpreadsheetApp.openById(e.parameter.sheetId);
+  var rows = ss.getSheets()[0].getDataRange().getValues();
+  return ContentService
+    .createTextOutput(JSON.stringify(rows))
+    .setMimeType(ContentService.MimeType.JSON);
+}</div>
+    <input class="step-input" id="cfgScript" placeholder="Paste Apps Script URL…">
+  </div>
+
+  <div class="setup-step">
+    <div class="step-num">Step 2</div>
+    <div class="step-title">Create Google Sheet</div>
+    <div class="step-desc">
+      1. Go to <a href="https://sheets.google.com" target="_blank">sheets.google.com</a> → New<br>
+      2. Row 1 headers: Product Code / Wax Type / Category / Notes / Photo 1 / Photo 2 / Photo 3 / Date<br>
+      3. Copy the Spreadsheet ID from the URL (between /d/ and /edit)
+    </div>
+    <input class="step-input" id="cfgSheet" placeholder="Paste Spreadsheet ID…">
+  </div>
+
+  <div class="setup-step">
+    <div class="step-num">Step 3</div>
+    <div class="step-title">ImgBB API Key (Free Photo Storage)</div>
+    <div class="step-desc">
+      1. Register at <a href="https://imgbb.com" target="_blank">imgbb.com</a> (free)<br>
+      2. Go to Account → API → copy your API Key
+    </div>
+    <input class="step-input" id="cfgImgbb" placeholder="Paste ImgBB API Key…">
+  </div>
+
+  <button class="setup-btn" onclick="saveSetup()">Complete Setup</button>
+  <div class="setup-note">Settings are saved locally in your browser only</div>
+</div>
+
+<!-- MAIN APP -->
+<div id="app" style="display:none">
+
+  <div class="header">
+    <div class="header-top">
+      <div class="logo">
+        Sprue Archive
+        <span>Jewellery Production</span>
+      </div>
+      <div class="header-right">
+        <div class="count-badge" id="countBadge">—</div>
+        <button class="icon-btn" onclick="showSetup()">⚙</button>
+      </div>
+    </div>
+    <div class="tabs">
+      <div class="tab active" onclick="goTab('new')">＋ New</div>
+      <div class="tab" onclick="goTab('archive')">Archive</div>
+    </div>
+  </div>
+
+  <div class="content">
+
+    <!-- NEW RECORD -->
+    <div class="section active" id="secNew">
+
+      <div class="field">
+        <label>Product Code</label>
+        <input type="text" id="fCode" placeholder="e.g. P-001">
+      </div>
+      <div class="field">
+        <label>Wax Type</label>
+        <input type="text" id="fWax" placeholder="e.g. Green Wax">
+      </div>
+      <div class="field">
+        <label>Category</label>
+        <select id="fCat">
+          <option value="">Select…</option>
+          <option>Pendant</option>
+          <option>Ring</option>
+          <option>Earring</option>
+          <option>Bracelet</option>
+          <option>Bangle</option>
+          <option>Spare Part</option>
+        </select>
+      </div>
+      <div class="field">
+        <label>Date</label>
+        <input type="text" id="fDate" placeholder="e.g. 01/06/2026">
+      </div>
+      <div class="field">
+        <label>Photos (select from gallery)</label>
+        <div class="photo-grid">
+          <div class="photo-slot" id="ns1">
+            <span class="slot-icon">🖼</span>
+            <span class="slot-label">Photo 1</span>
+            <input type="file" accept="image/*" onchange="pickPhoto(event,'ns1','np1')">
+            <button class="remove-btn" onclick="clearPhoto(event,'ns1','np1')">✕</button>
+          </div>
+          <div class="photo-slot" id="ns2">
+            <span class="slot-icon">🖼</span>
+            <span class="slot-label">Photo 2</span>
+            <input type="file" accept="image/*" onchange="pickPhoto(event,'ns2','np2')">
+            <button class="remove-btn" onclick="clearPhoto(event,'ns2','np2')">✕</button>
+          </div>
+          <div class="photo-slot" id="ns3">
+            <span class="slot-icon">🖼</span>
+            <span class="slot-label">Photo 3</span>
+            <input type="file" accept="image/*" onchange="pickPhoto(event,'ns3','np3')">
+            <button class="remove-btn" onclick="clearPhoto(event,'ns3','np3')">✕</button>
+          </div>
+        </div>
+      </div>
+      <div class="field">
+        <label>Notes (optional)</label>
+        <textarea id="fNotes" placeholder="e.g. Difficult to sprue on right side…"></textarea>
+      </div>
+
+      <button class="btn-gold" id="saveBtn" onclick="saveNew()">Save to Google Sheets</button>
+      <div class="progress-wrap" id="progWrap">
+        <div class="progress-bar"><div class="progress-fill" id="progFill"></div></div>
+        <div class="progress-label" id="progLabel"></div>
+      </div>
+
+    </div>
+
+    <!-- ARCHIVE -->
+    <div class="section" id="secArchive">
+
+      <div class="search-row">
+        <div class="search-field">
+          <span class="s-icon">⌕</span>
+          <input type="text" placeholder="Product Code…" oninput="renderCards()">
+        </div>
+        <div class="search-field">
+          <span class="s-icon">◈</span>
+          <input type="text" placeholder="Wax Type…" oninput="renderCards()">
+        </div>
+      </div>
+
+      <div class="chips">
+        <div class="chip active" onclick="setFilter('All',this)">All</div>
+        <div class="chip" onclick="setFilter('Pendant',this)">Pendant</div>
+        <div class="chip" onclick="setFilter('Ring',this)">Ring</div>
+        <div class="chip" onclick="setFilter('Earring',this)">Earring</div>
+        <div class="chip" onclick="setFilter('Bracelet',this)">Bracelet</div>
+        <div class="chip" onclick="setFilter('Bangle',this)">Bangle</div>
+        <div class="chip" onclick="setFilter('Spare Part',this)">Spare Part</div>
+      </div>
+
+      <div class="toolbar">
+        <div class="toolbar-btn" onclick="loadFromSheets()">↻ Reload</div>
+        <div class="toolbar-btn excel-btn" onclick="document.getElementById('excelImport').click()">
+          ⬆ Import Excel
+        </div>
+        <input type="file" id="excelImport" accept=".xlsx,.xls" style="display:none" onchange="importExcel(event)">
+      </div>
+
+      <div class="cards" id="cardList">
+        <div class="loading">Loading…</div>
+      </div>
+
+    </div>
+
+  </div>
+</div>
+
+<!-- VIEW MODAL -->
+<div class="overlay" id="viewOverlay" onclick="maybeCloseView(event)">
+  <div class="modal" id="viewModal">
+    <div class="modal-photos" id="vPhotos"></div>
+    <div class="modal-body" id="vBody"></div>
+  </div>
+</div>
+
+<!-- EDIT MODAL -->
+<div class="edit-overlay" id="editOverlay">
+  <div class="edit-modal">
+    <div class="edit-title">Edit Record</div>
+
+    <div class="field">
+      <label>Product Code</label>
+      <input type="text" id="eCode" placeholder="e.g. P-001">
+    </div>
+    <div class="field">
+      <label>Wax Type</label>
+      <input type="text" id="eWax" placeholder="e.g. Green Wax">
+    </div>
+    <div class="field">
+      <label>Category</label>
+      <select id="eCat">
+        <option value="">Select…</option>
+        <option>Pendant</option>
+        <option>Ring</option>
+        <option>Earring</option>
+        <option>Bracelet</option>
+        <option>Bangle</option>
+        <option>Spare Part</option>
+      </select>
+    </div>
+    <div class="field">
+      <label>Date</label>
+      <input type="text" id="eDate" placeholder="e.g. 01/06/2026">
+    </div>
+    <div class="field">
+      <label>Photos (tap to replace)</label>
+      <div class="photo-grid">
+        <div class="photo-slot" id="es1">
+          <span class="slot-icon">🖼</span>
+          <span class="slot-label">Photo 1</span>
+          <input type="file" accept="image/*" onchange="pickPhoto(event,'es1','ep1')">
+          <button class="remove-btn" onclick="clearPhoto(event,'es1','ep1')">✕</button>
+        </div>
+        <div class="photo-slot" id="es2">
+          <span class="slot-icon">🖼</span>
+          <span class="slot-label">Photo 2</span>
+          <input type="file" accept="image/*" onchange="pickPhoto(event,'es2','ep2')">
+          <button class="remove-btn" onclick="clearPhoto(event,'es2','ep2')">✕</button>
+        </div>
+        <div class="photo-slot" id="es3">
+          <span class="slot-icon">🖼</span>
+          <span class="slot-label">Photo 3</span>
+          <input type="file" accept="image/*" onchange="pickPhoto(event,'es3','ep3')">
+          <button class="remove-btn" onclick="clearPhoto(event,'es3','ep3')">✕</button>
+        </div>
+      </div>
+    </div>
+    <div class="field">
+      <label>Notes (optional)</label>
+      <textarea id="eNotes" placeholder="e.g. Difficult to sprue on right side…"></textarea>
+    </div>
+
+    <button class="btn-gold" id="updateBtn" onclick="saveEdit()">Update Record</button>
+    <div class="progress-wrap" id="editProgWrap">
+      <div class="progress-bar"><div class="progress-fill" id="editProgFill"></div></div>
+      <div class="progress-label" id="editProgLabel"></div>
+    </div>
+    <button class="btn-outline" onclick="closeEdit()">Cancel</button>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+  // ── STATE ──
+  let CFG = {};
+  let allRecords = [];
+  let currentFilter = 'All';
+  let editingIdx = -1;
+
+  // New form photos
+  let np1=null, np2=null, np3=null;
+  // Edit form photos
+  let ep1=null, ep2=null, ep3=null;
+  // Existing photo URLs when editing
+  let ep1url='', ep2url='', ep3url='';
+
+  // ── CONFIG ──
+  function loadConfig() {
+    CFG = {
+      scriptUrl: localStorage.getItem('cfg_script') || '',
+      sheetId:   localStorage.getItem('cfg_sheet')  || '',
+      imgbbKey:  localStorage.getItem('cfg_imgbb')  || '',
+    };
+  }
+
+  function saveSetup() {
+    const s = document.getElementById('cfgScript').value.trim();
+    const sh = document.getElementById('cfgSheet').value.trim();
+    const ik = document.getElementById('cfgImgbb').value.trim();
+    if (!s || !sh || !ik) { toast('Please fill all fields', 'error'); return; }
+    localStorage.setItem('cfg_script', s);
+    localStorage.setItem('cfg_sheet', sh);
+    localStorage.setItem('cfg_imgbb', ik);
+    loadConfig();
+    document.getElementById('setupScreen').classList.remove('active');
+    document.getElementById('app').style.display = 'block';
+    loadFromSheets();
+  }
+
+  function showSetup() {
+    loadConfig();
+    document.getElementById('cfgScript').value = CFG.scriptUrl;
+    document.getElementById('cfgSheet').value  = CFG.sheetId;
+    document.getElementById('cfgImgbb').value  = CFG.imgbbKey;
+    document.getElementById('setupScreen').classList.add('active');
+  }
+
+  // ── TABS ──
+  function goTab(tab) {
+    document.querySelectorAll('.tab').forEach((t,i) =>
+      t.classList.toggle('active', (i===0&&tab==='new')||(i===1&&tab==='archive'))
+    );
+    document.getElementById('secNew').classList.toggle('active', tab==='new');
+    document.getElementById('secArchive').classList.toggle('active', tab==='archive');
+    if (tab==='archive') renderCards();
+  }
+
+  // ── PHOTOS ──
+  function pickPhoto(e, slotId, varName) {
+    const file = e.target.files[0]; if (!file) return;
+    const reader = new FileReader();
+    reader.onload = ev => {
+      const slot = document.getElementById(slotId);
+      let img = slot.querySelector('img');
+      if (!img) { img = document.createElement('img'); slot.appendChild(img); }
+      img.src = ev.target.result;
+      slot.classList.add('has-image');
+      window[varName] = ev.target.result;
+    };
+    reader.readAsDataURL(file);
+  }
+
+  function clearPhoto(e, slotId, varName) {
+    e.stopPropagation();
+    const slot = document.getElementById(slotId);
+    const img = slot.querySelector('img'); if (img) img.remove();
+    slot.classList.remove('has-image');
+    slot.querySelector('input[type="file"]').value = '';
+    window[varName] = null;
+    // Also clear the existing URL if in edit mode
+    if (varName==='ep1') ep1url='';
+    if (varName==='ep2') ep2url='';
+    if (varName==='ep3') ep3url='';
+  }
+
+  // ── IMGBB UPLOAD ──
+  async function uploadPhoto(base64data) {
+    if (!base64data) return '';
+    const base64 = base64data.split(',')[1];
+    const fd = new FormData();
+    fd.append('image', base64);
+    const res = await fetch(`https://api.imgbb.com/1/upload?key=${CFG.imgbbKey}`, { method:'POST', body:fd });
+    const json = await res.json();
+    if (json.success) return json.data.url;
+    throw new Error('Photo upload failed');
+  }
+
+  // ── PROGRESS ──
+  function setProgress(pct, label, wrap='progWrap', fill='progFill', lbl='progLabel') {
+    document.getElementById(wrap).classList.toggle('active', pct>0);
+    document.getElementById(fill).style.width = pct+'%';
+    document.getElementById(lbl).textContent = label;
+  }
+
+  // ── SAVE NEW ──
+  async function saveNew() {
+    const code  = document.getElementById('fCode').value.trim();
+    const wax   = document.getElementById('fWax').value.trim();
+    const cat   = document.getElementById('fCat').value;
+    const date  = document.getElementById('fDate').value.trim();
+    const notes = document.getElementById('fNotes').value.trim();
+
+    if (!code || !wax || !cat || !date) { toast('Please fill Product Code, Wax Type, Category and Date', 'error'); return; }
+
+    const btn = document.getElementById('saveBtn');
+    btn.disabled = true;
+    setProgress(10, 'Uploading Photo 1…');
+
+    try {
+      const url1 = await uploadPhoto(np1);
+      setProgress(40, 'Uploading Photo 2…');
+      const url2 = await uploadPhoto(np2);
+      setProgress(65, 'Uploading Photo 3…');
+      const url3 = await uploadPhoto(np3);
+      setProgress(80, 'Saving to Google Sheets…');
+
+      await fetch(CFG.scriptUrl, {
+        method: 'POST',
+        body: JSON.stringify({
+          action:'append', sheetId:CFG.sheetId,
+          productCode:code, waxType:wax, category:cat,
+          notes, photo1Url:url1, photo2Url:url2, photo3Url:url3, date
+        })
+      });
+
+      setProgress(100, 'Saved!');
+      setTimeout(() => setProgress(0,''), 1500);
+
+      allRecords.unshift({ productCode:code, waxType:wax, category:cat, notes, photo1Url:url1, photo2Url:url2, photo3Url:url3, date });
+      updateCount();
+
+      // Reset
+      ['fCode','fWax','fDate','fNotes'].forEach(id => document.getElementById(id).value='');
+      document.getElementById('fCat').value='';
+      ['ns1','np1','ns2','np2','ns3','np3'].forEach((v,i) => {
+        if (i%2===0) { const s=document.getElementById(v); const img=s.querySelector('img'); if(img)img.remove(); s.classList.remove('has-image'); s.querySelector('input[type="file"]').value=''; }
+        else window[v]=null;
+      });
+
+      toast('✓ Record saved', 'success');
+    } catch(err) {
+      toast('Save failed — check settings', 'error');
+      setProgress(0,'');
+    }
+    btn.disabled = false;
+  }
+
+  // ── LOAD FROM SHEETS ──
+  async function loadFromSheets() {
+    document.getElementById('cardList').innerHTML = '<div class="loading">Loading from Google Sheets…</div>';
+    try {
+      const res = await fetch(`${CFG.scriptUrl}?sheetId=${CFG.sheetId}`);
+      const rows = await res.json();
+      allRecords = rows.slice(1).map(r => ({
+        productCode: r[0]||'', waxType: r[1]||'', category: r[2]||'',
+        notes: r[3]||'', photo1Url: r[4]||'', photo2Url: r[5]||'',
+        photo3Url: r[6]||'', date: r[7]||''
+      })).reverse();
+      updateCount();
+      renderCards();
+      toast('Loaded '+allRecords.length+' records', 'info');
+    } catch(e) {
+      document.getElementById('cardList').innerHTML = '<div class="empty-state"><div class="ei">⚠️</div><p>Cannot connect to Google Sheets<br>Please check settings</p></div>';
+    }
+  }
+
+  // ── IMPORT EXCEL ──
+  function importExcel(e) {
+    const file = e.target.files[0]; if (!file) return;
+    const reader = new FileReader();
+    reader.onload = ev => {
+      try {
+        const wb = XLSX.read(ev.target.result, {type:'binary'});
+        const ws = wb.Sheets[wb.SheetNames[0]];
+        const rows = XLSX.utils.sheet_to_json(ws, {header:1});
+        const imported = rows.slice(1).map(r => ({
+          productCode: (r[0]||'').toString(),
+          waxType:     (r[1]||'').toString(),
+          category:    (r[2]||'').toString(),
+          notes:       (r[3]||'').toString(),
+          photo1Url:   (r[4]||'').toString(),
+          photo2Url:   (r[5]||'').toString(),
+          photo3Url:   (r[6]||'').toString(),
+          date:        (r[7]||'').toString(),
+        })).filter(r => r.productCode);
+
+        // Merge: update existing, add new
+        imported.forEach(imp => {
+          const idx = allRecords.findIndex(r => r.productCode === imp.productCode);
+          if (idx >= 0) allRecords[idx] = imp;
+          else allRecords.unshift(imp);
+        });
+
+        updateCount();
+        renderCards();
+        toast('Imported '+imported.length+' records from Excel', 'success');
+      } catch(err) {
+        toast('Failed to read Excel file', 'error');
+      }
+    };
+    reader.readAsBinaryString(file);
+    e.target.value = '';
+  }
+
+  // ── FILTER & RENDER ──
+  function setFilter(cat, el) {
+    currentFilter = cat;
+    document.querySelectorAll('.chip').forEach(c => c.classList.remove('active'));
+    el.classList.add('active');
+    renderCards();
+  }
+
+  function renderCards() {
+    const list = document.getElementById('cardList');
+    const inputs = document.querySelectorAll('.search-field input');
+    const codeQ = inputs[0].value.toLowerCase().trim();
+    const waxQ  = inputs[1].value.toLowerCase().trim();
+
+    let filtered = allRecords;
+    if (currentFilter !== 'All') filtered = filtered.filter(r => r.category === currentFilter);
+    if (codeQ) filtered = filtered.filter(r => r.productCode.toLowerCase().includes(codeQ));
+    if (waxQ)  filtered = filtered.filter(r => r.waxType.toLowerCase().includes(waxQ));
+
+    if (!filtered.length) {
+      list.innerHTML = '<div class="empty-state"><div class="ei">🔍</div><p>No matching records</p></div>';
+      return;
+    }
+
+    list.innerHTML = filtered.map(r => {
+      const idx = allRecords.indexOf(r);
+      return `
+      <div class="card">
+        <div class="card-photos">
+          <div class="card-photo ${r.photo1Url?'':'empty'}">${r.photo1Url?`<img src="${r.photo1Url}" loading="lazy">`:'📷'}</div>
+          <div class="card-photo ${r.photo2Url?'':'empty'}">${r.photo2Url?`<img src="${r.photo2Url}" loading="lazy">`:'📷'}</div>
+          <div class="card-photo ${r.photo3Url?'':'empty'}">${r.photo3Url?`<img src="${r.photo3Url}" loading="lazy">`:'📷'}</div>
+        </div>
+        <div class="card-body">
+          <div>
+            <div class="card-code">${r.productCode}</div>
+            <div class="card-sub">${r.waxType} · ${r.date}</div>
+          </div>
+          <div class="card-right">
+            <div class="card-cat">${r.category}</div>
+            <button class="card-edit-btn" onclick="openView(${idx})">▶</button>
+          </div>
+        </div>
+      </div>`;
+    }).join('');
+  }
+
+  // ── VIEW MODAL ──
+  function openView(idx) {
+    const r = allRecords[idx];
+    document.getElementById('vPhotos').innerHTML = [r.photo1Url, r.photo2Url, r.photo3Url].map(u =>
+      `<div class="modal-photo ${u?'':'empty'}">${u?`<img src="${u}">`:'📷'}</div>`
+    ).join('');
+    document.getElementById('vBody').innerHTML = `
+      <div class="modal-code">${r.productCode}</div>
+      <div class="modal-wax">${r.waxType}</div>
+      <div class="modal-row"><span class="k">Category</span><span class="v">${r.category}</span></div>
+      <div class="modal-row"><span class="k">Date</span><span class="v">${r.date}</span></div>
+      ${r.notes ? `<div class="modal-notes-label">Notes</div><div class="modal-notes">${r.notes}</div>` : ''}
+      <div class="modal-actions">
+        <button class="modal-edit-btn" onclick="openEdit(${idx})">✎ Edit</button>
+        <button class="modal-close-btn" onclick="closeView()">Close</button>
+      </div>`;
+    document.getElementById('viewOverlay').classList.add('open');
+  }
+
+  function maybeCloseView(e) {
+    if (e.target === document.getElementById('viewOverlay')) closeView();
+  }
+  function closeView() { document.getElementById('viewOverlay').classList.remove('open'); }
+
+  // ── EDIT MODAL ──
+  function openEdit(idx) {
+    closeView();
+    editingIdx = idx;
+    const r = allRecords[idx];
+    document.getElementById('eCode').value  = r.productCode;
+    document.getElementById('eWax').value   = r.waxType;
+    document.getElementById('eCat').value   = r.category;
+    document.getElementById('eDate').value  = r.date;
+    document.getElementById('eNotes').value = r.notes;
+
+    // Load existing photos into edit slots
+    ep1=null; ep2=null; ep3=null;
+    ep1url=r.photo1Url; ep2url=r.photo2Url; ep3url=r.photo3Url;
+    [['es1',r.photo1Url],['es2',r.photo2Url],['es3',r.photo3Url]].forEach(([sid, url]) => {
+      const slot = document.getElementById(sid);
+      const existing = slot.querySelector('img'); if (existing) existing.remove();
+      slot.classList.remove('has-image');
+      slot.querySelector('input[type="file"]').value='';
+      if (url) {
+        const img = document.createElement('img');
+        img.src = url;
+        slot.appendChild(img);
+        slot.classList.add('has-image');
+      }
+    });
+
+    document.getElementById('editOverlay').classList.add('open');
+  }
+
+  function closeEdit() {
+    document.getElementById('editOverlay').classList.remove('open');
+    editingIdx = -1;
+    setProgress(0,'','editProgWrap','editProgFill','editProgLabel');
+  }
+
+  async function saveEdit() {
+    if (editingIdx < 0) return;
+    const code  = document.getElementById('eCode').value.trim();
+    const wax   = document.getElementById('eWax').value.trim();
+    const cat   = document.getElementById('eCat').value;
+    const date  = document.getElementById('eDate').value.trim();
+    const notes = document.getElementById('eNotes').value.trim();
+
+    if (!code || !wax || !cat || !date) { toast('Please fill all required fields', 'error'); return; }
+
+    const btn = document.getElementById('updateBtn');
+    btn.disabled = true;
+    setProgress(10, 'Uploading photos…','editProgWrap','editProgFill','editProgLabel');
+
+    try {
+      const url1 = ep1 ? await uploadPhoto(ep1) : ep1url;
+      setProgress(45,'Uploading…','editProgWrap','editProgFill','editProgLabel');
+      const url2 = ep2 ? await uploadPhoto(ep2) : ep2url;
+      setProgress(65,'Uploading…','editProgWrap','editProgFill','editProgLabel');
+      const url3 = ep3 ? await uploadPhoto(ep3) : ep3url;
+      setProgress(80,'Saving to Google Sheets…','editProgWrap','editProgFill','editProgLabel');
+
+      await fetch(CFG.scriptUrl, {
+        method:'POST',
+        body: JSON.stringify({
+          action:'update', sheetId:CFG.sheetId,
+          productCode:code, waxType:wax, category:cat,
+          notes, photo1Url:url1, photo2Url:url2, photo3Url:url3, date
+        })
+      });
+
+      setProgress(100,'Updated!','editProgWrap','editProgFill','editProgLabel');
+      setTimeout(() => setProgress(0,'','editProgWrap','editProgFill','editProgLabel'), 1200);
+
+      allRecords[editingIdx] = { productCode:code, waxType:wax, category:cat, notes, photo1Url:url1, photo2Url:url2, photo3Url:url3, date };
+      renderCards();
+      toast('✓ Record updated', 'success');
+      setTimeout(closeEdit, 1400);
+    } catch(err) {
+      toast('Update failed — check settings', 'error');
+      setProgress(0,'','editProgWrap','editProgFill','editProgLabel');
+    }
+    btn.disabled = false;
+  }
+
+  // ── UTILS ──
+  function updateCount() {
+    document.getElementById('countBadge').textContent = allRecords.length + ' records';
+  }
+
+  function toast(msg, type='success') {
+    const t = document.getElementById('toast');
+    t.textContent = msg;
+    t.className = `toast ${type} show`;
+    setTimeout(() => t.classList.remove('show'), 3000);
+  }
+
+  // ── INIT ──
+  loadConfig();
+  // Pre-fill credentials
+  if (!localStorage.getItem('cfg_script')) {
+    localStorage.setItem('cfg_script', 'https://script.google.com/macros/s/AKfycbwZoeoZCiOepbrpo7UTvRwujjHbAIc7jdAJsLhihY3jGBDe-BgYn-IMxfSH4T9juqeb/exec');
+    localStorage.setItem('cfg_sheet',  '1Ycj72ufIGuJZIchXI0mOoKT6ehzpRP0kCK8uoMQ4W7s');
+    localStorage.setItem('cfg_imgbb',  'd85b44700e46c50dc5b96363319e19e3');
+    loadConfig();
+  }
+  if (CFG.scriptUrl && CFG.sheetId && CFG.imgbbKey) {
+    document.getElementById('setupScreen').classList.remove('active');
+    document.getElementById('app').style.display = 'block';
+    loadFromSheets();
+  }
+</script>
+</body>
+</html>
